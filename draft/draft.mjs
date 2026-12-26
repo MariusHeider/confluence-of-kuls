@@ -1,7 +1,7 @@
 // Screen draft: one playable solo match on the new, simpler table. The rules and the computer players live in
 // game.mjs and are the same ones the balance run measures. ?rounds=8 plays longer, ?income=stay keeps income cards.
 import {good as drawing,icon,lamp} from '../src/icons.mjs';
-import {play,goods as rustle,wake,isMuted,setMuted} from './sound.mjs';
+import {play,goods as rustle,wake,isMuted,setMuted,music,musicOn,setMusic,musicState} from './sound.mjs';
 import {makeTour} from './tour.mjs';
 import {GOODS,ANY,KULS,DECK,SEATS,ALL,KIND,tally,zero,full,free,onCards,canPay,newGame,isLast,goodsOf,cardsOf,pay,reward,clear,startRound,reveal,finalPoints,gain,wish,useMarket,useGift,fill,place,bless,pickOwed,choose,take,calm,tradeOut,swap,sight,card,put} from './game.mjs';
 const Q=new URLSearchParams(location.search),FAST=Q.has('fast'),STILL=matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -64,10 +64,11 @@ const GIFT={
  back(){const s=me(),b=S.giftBack;if(s.gift!=='set')return false;return b?GOODS.every(g=>mine(g)+b[g]>=0):true;},
  ok:k=>S.me==='garuda'?full(k)&&!k.placed.includes('gift'):!full(k)};
 const ACT={
- begin(){remember();lay();S.phase='play';draw();live();},
+ begin(){remember();music();lay();S.phase='play';draw();live();},
  // The tutorial is a match with Nandi; the Kul chosen before is kept for the next match.
- learn(){remember();S.kept=S.me;S.me='nandi';lay();S.phase='play';draw();live();tour.start(true);},
+ learn(){remember();music();S.kept=S.me;S.me='nandi';lay();S.phase='play';draw();live();tour.start(true);},
  help(){if(S.phase==='play')tour.start(false);},
+ music(){setMusic(!musicOn());draw();},
  mute(){setMuted(!isMuted());draw();},
  kul(k){S.me=k;draw();},
  cards(){S.cards=true;draw();},
@@ -215,19 +216,21 @@ function overlay(){
 function giftView(on){
  const s=me(),[n,text]=KULS[S.me].gift;
  const back=s.gift==='set'&&GIFT.back(),line=s.gift==='later'?`From round ${G.R.giftFrom}`:s.gift==='set'&&back?'Take back':s.gift==='set'||s.gift==='used'?'Used':S.picking?'Choose a card. Click here to stop.':text;
- return `<button class="gift is-${S.picking?'picking':s.gift}" data-kul="${S.me}" data-act="gift" data-arg="" aria-label="${n}. ${text} ${line===text?'':line}" ${on&&(s.gift==='ready'||back)?'':'disabled'}>${face(S.me)}<b>${n}</b><span class="star ${/^(set|used)$/.test(s.gift)?'is-used':''}">${star}</span><small>${line}</small></button>`;}
-// Everyone at the table: points, what they have, and a star as long as the special ability is still to come.
-const star='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2.6 2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.2 1.2-6.5L2.5 9.5l6.6-.9Z"/></svg>';
+ return `<button class="gift is-${S.picking?'picking':s.gift}" data-kul="${S.me}" data-act="gift" data-arg="" aria-label="${n}. ${text} ${line===text?'':line}" ${on&&(s.gift==='ready'||back)?'':'disabled'}>${face(S.me)}<b>${n} ${star(/^(set|used)$/.test(s.gift))}</b><small>${line}</small></button>`;}
+// Everyone at the table: the portrait, and a slip of paper behind it with the points, a star as long as the special
+// ability is still to come (golden) or was used (pale), and what the others have.
+const star=(used,tip='')=>`<span class="star ${used?'is-used':''}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2.6 2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.2 1.2-6.5L2.5 9.5l6.6-.9Z"/></svg>${tip&&`<em>${tip}</em>`}</span>`;
 function playerView(k){
- const s=seat(k),mine=k===S.me,b=S.bubble[k],used=s.gift==='set'||s.gift==='used',ability=`${KULS[k].gift[0]}: ${used?'used':'not used yet'}`;
- const inner=`<span class="arch">${face(k,b?.no)}<b class="who">${mine?'You':NAME[k]}</b></span><span class="star ${used?'is-used':''}" title="${ability}">${star}</span><span class="info">${lampN(s.points)}${mine?'':`<span class="mini">${GOODS.map(g=>`<span class="${free(s,g)?'':'is-none'}"><i class="g">${good(g)}</i>${free(s,g)}</span>`).join('')}</span>`}</span>${b?`<q>${b.text}</q>`:''}`;
+ const s=seat(k),mine=k===S.me,b=S.bubble[k],used=s.gift==='set'||s.gift==='used';
+ const inner=`<span class="portrait"><span class="arch">${face(k,b?.no)}</span><b class="who">${mine?'You':NAME[k]}</b></span><span class="slip"><span class="top">${lampN(s.points)}${star(used,used?'Special ability used':'Special ability not used yet')}</span>${mine?'':`<span class="mini">${GOODS.map(g=>`<span class="${free(s,g)?'':'is-none'}"><i class="g">${good(g)}</i>${free(s,g)}</span>`).join('')}</span>`}</span>${b?`<q>${b.text}</q>`:''}`;
  const about=`${s.points} contribution points. Special ability ${used?'used':'not used yet'}`;
  return mine?`<div class="person is-me" data-kul="${k}" data-score="${k}" role="group" aria-label="You, ${NAME[k]}: ${about}">${inner}</div>`
   :`<button class="person ${b?'talks':''}" data-kul="${k}" data-score="${k}" data-act="trade" data-arg="${k}" aria-label="Trade with ${NAME[k]}. ${about}. Has ${words(Object.fromEntries(GOODS.map(g=>[g,free(s,g)])))||'nothing'}" ${S.phase==='play'?'':'disabled'}>${inner}</button>`;}
+const NOTE='<svg class="ico" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 24V8l14-3v16"/><circle cx="8.5" cy="24" r="3.5"/><circle cx="22.5" cy="21" r="3.5"/><path class="strike" d="M4 5l24 23"/></svg>';
 function view(){
  const on=S.phase==='play',s=me(),busy=S.sent.filter(o=>o.state==='wait'||o.state==='counter').length,R=G.R.rounds;
  return {
- bar:`<h1>Confluence of Kuls</h1><div class="rounds" role="img" aria-label="Round ${G.round} of ${R}"><b>Round ${G.round} of ${R}</b><span>${Array.from({length:R},(_,i)=>`<i class="${i+1<G.round?'was':i+1===G.round?'now':''}">${i+1}</i>`).join('')}</span></div><div class="tools">${btn('help','','round','<b>?</b>','How to play',S.phase!=='play')}${btn('cards','','plain','All cards')}${btn('mute','','round',icon(isMuted()?'mute':'sound'),isMuted()?'Turn sound on':'Turn sound off')}</div>`,
+ bar:`<h1>Confluence of Kuls</h1><div class="rounds" role="img" aria-label="Round ${G.round} of ${R}"><b>Round ${G.round} of ${R}</b><span>${Array.from({length:R},(_,i)=>`<i class="${i+1<G.round?'was':i+1===G.round?'now':''}">${i+1}</i>`).join('')}</span></div><div class="tools">${btn('help','','round','<b>?</b>','How to play',S.phase!=='play')}${btn('cards','','plain','All cards')}${btn('music','','round note-btn'+(musicOn()?'':' is-off'),NOTE,musicOn()?'Turn music off':'Turn music on')}${btn('mute','','round',icon(isMuted()?'mute':'sound'),isMuted()?'Turn sound on':'Turn sound off')}</div>`,
  offers:`<h2>Offers for you</h2>${S.offers.filter(o=>GOODS.every(g=>s.goods[g]>=(o.give[g]||0))).map(offerView).join('')||'<p class="none">None yet</p>'}`,
  people:[S.me,...others()].map(playerView).join(''),
  goods:GOODS.map(g=>{const n=onCards(s,g);return `<div class="stock ${mine(g)?'':'is-none'}" data-good="${g}" aria-label="${cap(WORD[g])}: ${mine(g)}${n?`, ${n} on cards`:''}"><i class="g">${good(g)}</i><b>${mine(g)}</b><small>${n?n+' on cards':''}</small></div>`;}).join(''),
@@ -253,7 +256,7 @@ function draw(){
  const v=view(),a=document.activeElement,was=a?.dataset?.act&&[a.dataset.act,a.dataset.arg],opened=v.over&&!last.over;
  for(const [n,html] of Object.entries(v))if(last[n]!==html){last[n]=html;mold.innerHTML=html;kids(at(`[data-region=${n}]`),mold.content);}
  if(opened)at('.pop').focus({preventScroll:true});
- const modal=!!v.over||tour.busy();for(const n of ['bar','offers','people','goods','gift','hand','sent','income','done'])at(`[data-region=${n}]`).inert=modal&&n!==tour.region();
+ const modal=!!v.over||tour.busy();for(const n of ['bar','offers','people','goods','gift','hand','sent','income','done'])at(`[data-region=${n}]`).inert=modal&&n!==tour.region()&&!(n==='bar'&&!v.over);
  if(was&&!document.activeElement?.dataset?.act){const b=[...root.querySelectorAll(`[data-act="${was[0]}"]`)].find(x=>x.dataset.arg===was[1]&&!x.disabled);(b||at('.pop'))?.focus({preventScroll:true});}
  if(!STILL)for(const g of flash)at(`[data-good=${g}]>b`)?.animate([{transform:'scale(1)'},{transform:'scale(1.4)',color:'#3b7d3a'},{transform:'scale(1)'}],500);
  flash=[];tour.refresh();
@@ -270,6 +273,6 @@ const open=()=>S.look||S.trade||S.giftOpen||S.ask||S.cards;
 root.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(b&&!b.disabled){if(!tour.allows(b))return;ACT[b.dataset.act](b.dataset.arg);return tour.did(b.dataset.act);}if(e.target.classList.contains('veil')&&open()&&!tour.busy())return ACT.close();});
 addEventListener('keydown',e=>{if(e.key!=='Escape'||S.owed)return;if(tour.busy())return tour.end(true);if(S.picking){S.picking=false;return draw();}if(open())ACT.close();});
 for(const e of ['pointerdown','keydown'])addEventListener(e,wake,{capture:true,passive:true});
-fresh();draw();if(location.search){window.draftState=S;window.draftGame=()=>G;}
+fresh();draw();if(location.search){window.draftState=S;window.draftGame=()=>G;window.draftMusic=musicState;}
 // Fetch the pictures of the cards that can still come while nobody waits for them.
 const kept=[];(self.requestIdleCallback||setTimeout)(()=>{for(const n of [...Object.keys(ALL),...SEATS.map(k=>k+'-no')]){const i=new Image();i.src=`./${n}.webp`;i.decode().catch(()=>{});kept.push(i);}});

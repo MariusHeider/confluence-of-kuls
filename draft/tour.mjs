@@ -26,7 +26,7 @@ export function makeTour({S,G,at,me,others,NAME,WORD,KULS,good,lamp,icon,play,dr
   {lesson:true,solo:true,hat:'amused',on:()=>[`[data-card="${second().id}"]`,'.panel.income'],title:'There you have it!',text:()=>`<b>${second().name}</b> is full. From the next round on, you get <b class="nb">${[...new Set(second().income)].map(g=>`${second().income.filter(x=>x===g).length} ${WORD[g]} ${mark(g)}`).join('</b> and <b class="nb">')}</b> more, every round until the end.`},
   {help:true,on:['.offers'],title:'Trade for what is missing',text:()=>`Offers from the others appear here. ${arrow('get','down')} is what you get, ${arrow('give','up')} is what you give. You can accept, decline or make a counteroffer.`},
   {help:true,on:['.new'],title:'Make your own offers',text:()=>'When something is missing, say what you want and what you give, to everyone or to one Kul. They can accept, decline or ask for more. If nobody wants to trade, the market swaps 3 for 1.'},
-  {on:['.gift','.people'],title:'One special ability',text:()=>'Every Kul has one. You can use it once per match, from round 2 on. A golden star shows who still has it.',rows:k=>`<b>${KULS[k].gift[0]}.</b> ${KULS[k].gift[1]}`},
+  {on:['.gift'],title:'One special ability',text:()=>'Every Kul has one. You can use it once per match, from round 2 on. The star beside the points shows who still has it.',rows:k=>`<b>${KULS[k].gift[0]}.</b> ${KULS[k].gift[1]}`},
   {on:['.done'],hat:'amused',title:'End the round',text:()=>`${lesson?'Two cards are full. They':'Full cards'} pay out when you end the round. Then you choose a new card, and it goes on.`,next:()=>'Let’s play!'}];
  const tick=`<span class="tick">${icon('check')}</span>`,mark=g=>`<i class="g">${good(g)}</i>`;
  let list=[],i=-1,timer,moving=0,lesson=false,before=[];
@@ -64,5 +64,5 @@ export function makeTour({S,G,at,me,others,NAME,WORD,KULS,good,lamp,icon,play,dr
  box.addEventListener('click',e=>{const b=e.target.closest('[data-tour]');if(!b)return;play('tap');const to=b.dataset.tour;to==='next'?go(i+1):to==='back'?go(i-1,true):end(true);});
  addEventListener('resize',()=>busy()&&show());addEventListener('scroll',()=>busy()&&show(),{passive:true});
  return {start,end,busy,refresh:()=>busy()&&show(),region:()=>step()?.do&&step().region,
-  allows:b=>!busy()||!moving&&step().do===b.dataset.act&&(!step().arg||[step().arg()].flat().includes(b.dataset.arg)),
+  allows:b=>!busy()||['mute','music'].includes(b.dataset.act)||!moving&&step().do===b.dataset.act&&(!step().arg||[step().arg()].flat().includes(b.dataset.arg)),
   did(act){if(!busy()||step().do!==act)return;show();moving=setTimeout(()=>go(i+1),step().quick?250:650);}};}
