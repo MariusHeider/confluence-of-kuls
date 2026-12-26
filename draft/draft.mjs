@@ -87,7 +87,7 @@ const ACT={
  send(){const t=S.trade,give={},get={};for(const g of GOODS)t.net[g]>0?get[g]=t.net[g]:t.net[g]<0&&(give[g]=-t.net[g]);if(!dealOk())return;
   if(market()){for(const g of GOODS)me().goods[g]+=(get[g]||0)-(give[g]||0);me().market-=total(get);flash=[...Object.keys(get),...Object.keys(give)];S.trade=null;rustle([...Object.keys(give),...Object.keys(get)]);return draw();}
   S.trade=null;S.offers=S.offers.filter(o=>o.id!==t.counter);S.sent=S.sent.filter(o=>o.id!==t.counter&&o.state!=='no'&&o.state!=='yes');
-  const o={id:++S.seq,to:t.to,give,get,state:'wait',again:t.again};S.sent.push(o);play('tap');draw();later(1700+Math.random()*900,()=>answer(o.id));},
+  const o={id:++S.seq,to:t.to,give,get,state:'wait',again:t.again};S.sent.push(o);play('tap');draw();if(!tour.busy())later(1700+Math.random()*900,()=>answer(o.id));},
  recall(id){S.sent=S.sent.filter(o=>o.id!=id);draw();},
  agree(id){const o=S.sent.find(x=>x.id==id);if(!o||blocked(o))return;if(!canPay(seat(o.by),o.get))return settle(o,'no',o.by,'Sorry, it is gone');deal(o.by,o.get,o.give);say(o.by,'Thank you!');settle(o,'yes',o.by,`You traded with ${NAME[o.by]}`);},
  yes(id){const o=S.offers.find(x=>x.id==id);if(!o||o.by||blocked(o))return;S.offers=S.offers.filter(x=>x!==o);S.trade=null;if(!canPay(seat(o.from),o.get))return say(o.from,'Sorry, it is gone.',true);deal(o.from,o.get,o.give);say(o.from,'Thank you!');},
@@ -254,9 +254,9 @@ const LEAST=[1180,600];
 function fit(){const w=innerWidth,h=innerHeight,stage=w>=960&&h>=430,raw=Math.min(w/LEAST[0],h/LEAST[1]),z=stage?Math.max(.72,raw>1?1+(raw-1)*.6:raw):1;
  root.dataset.fit=stage?'stage':'flow';root.style.zoom=z;root.style.setProperty('--W',w/z+'px');root.style.setProperty('--H',Math.max(h/z,stage?LEAST[1]-2:0)+'px');}
 addEventListener('resize',fit);fit();
-const tour=makeTour({S,G:()=>G,at,me,seat,others,slots,NAME,WORD,KULS,good,lamp,icon,play,draw,remember,zoom:()=>+root.style.zoom||1,rich:(k,g)=>g===ANY||free(seat(k),g)>0,poor:()=>GOODS.filter(g=>mine(g)>0).sort((a,b)=>mine(b)-mine(a))[0]});
+const tour=makeTour({S,G:()=>G,at,me,others,NAME,WORD,KULS,good,lamp,icon,play,draw,remember,zoom:()=>+root.style.zoom||1,has:(k,g)=>free(seat(k),g)});
 const open=()=>S.trade||S.giftOpen||S.ask||S.cards;
-root.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(b&&!b.disabled){if(!tour.allows(b))return;ACT[b.dataset.act](b.dataset.arg);return tour.did(b.dataset.act);}if(e.target.classList.contains('veil')&&open())return ACT.close();});
+root.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(b&&!b.disabled){if(!tour.allows(b))return;ACT[b.dataset.act](b.dataset.arg);return tour.did(b.dataset.act);}if(e.target.classList.contains('veil')&&open()&&!tour.busy())return ACT.close();});
 addEventListener('keydown',e=>{if(e.key!=='Escape'||S.owed)return;if(tour.busy())return tour.end();if(S.picking){S.picking=false;return draw();}if(open())ACT.close();});
 for(const e of ['pointerdown','keydown'])addEventListener(e,wake,{capture:true,passive:true});
 fresh();draw();if(location.search){window.draftState=S;window.draftGame=()=>G;}
