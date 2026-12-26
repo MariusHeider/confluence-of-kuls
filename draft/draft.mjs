@@ -64,7 +64,9 @@ const GIFT={
  back(){const s=me(),b=S.giftBack;if(s.gift!=='set')return false;return b?GOODS.every(g=>mine(g)+b[g]>=0):true;},
  ok:k=>S.me==='garuda'?full(k)&&!k.placed.includes('gift'):!full(k)};
 const ACT={
- begin(how){remember();const kul=S.me,teach=how||!S.toured&&!FAST&&!Q.has('test');if(teach)S.me='nandi';lay();S.phase='play';draw();live();if(teach)tour.start(true,kul);},
+ begin(){remember();lay();S.phase='play';draw();live();},
+ // The tutorial is a match with Nandi; the Kul chosen before is kept for the next match.
+ learn(){remember();S.kept=S.me;S.me='nandi';lay();S.phase='play';draw();live();tour.start(true);},
  help(){if(S.phase==='play')tour.start(false);},
  mute(){setMuted(!isMuted());draw();},
  kul(k){S.me=k;draw();},
@@ -108,10 +110,10 @@ const ACT={
  keep(id){const d=me().draw.find(x=>x.id===id);if(me().hand.length>=G.R.table){S.swapFor=d;return draw();}put(me(),d);begin();},
  drop(id){me().hand=me().hand.filter(k=>k.id!==id);put(me(),S.swapFor);S.swapFor=null;begin();},
  leave(){S.swapFor=null;begin();},
- again(){const k=S.me;fresh();S.me=k;draw();}
+ again(){S.me=S.kept||S.me;S.kept='';fresh();draw();}
 };
 const toTake=()=>S.owed?me().owed:G.R.take;
-function remember(){try{localStorage.setItem(KEEP,JSON.stringify({me:S.me,ways:S.ways,gentle:S.gentle,toured:S.toured}));}catch{}}
+function remember(){try{localStorage.setItem(KEEP,JSON.stringify({me:S.kept||S.me,ways:S.ways,gentle:S.gentle,toured:S.toured}));}catch{}}
 // Goods of your choice, made by a card with "?": the round goes on once they are chosen.
 const choosing=()=>new Promise(ok=>{S.giftPlus=zero();S.owed=()=>{me().owed=0;ok();};draw();});
 function change(next){const s=me();S.giftBack=Object.fromEntries(GOODS.map(g=>[g,s.goods[g]-next[g]]));flash=GOODS.filter(g=>S.giftBack[g]);s.goods=next;s.gift='set';S.giftOpen=false;S.giftPlus=null;rustle(GOODS.filter(g=>S.giftBack[g]<0));draw();}
@@ -196,8 +198,8 @@ const pickGoods=n=>{const left=n-total(S.giftPlus);return `<div class="four">${G
 function overlay(){
  if(S.cards)return cardsView();
  if(S.phase==='start')return `<div class="veil choose"><section class="pop" role="dialog" aria-modal="true" tabindex="-1" aria-label="Choose your Kul"><h1>Choose your Kul</h1><p class="goal">Fill your cards with resources. The most contribution points after ${G.R.rounds} rounds win.</p>
-  <div class="settings">${seg('ways','Cards',WAYS,S.ways)}${seg('level','The others play',LEVELS,S.gentle?'gentle':'strong')}</div>
-  <div class="kuls ${S.ways==='own'?'is-own':''}">${Object.entries(KULS).map(([k,v])=>`<button class="kul" data-kul="${k}" data-act="kul" data-arg="${k}" aria-pressed="${S.me===k}"><span class="arch">${face(k)}</span><span class="who"><b>${v.name}</b><i>${v.quality}</i></span>${S.ways==='own'?`<span class="way"><b>${v.way[0]}</b><span>${wayText(v)}</span></span>`:''}<span class="facts"><span><small>You start with</small><span class="tiles">${starts(k)}</span></span><span><small>Income every round</small>${yields(k)}</span></span><span class="power"><small>Once per match</small><b>${v.gift[0]}</b>${v.gift[1]}</span></button>`).join('')}</div><div class="btns">${btn('begin','','main big','Play as '+NAME[S.me])}${S.toured?btn('begin','how','plain big','How to play'):''}</div></section></div>`;
+  <div class="settings">${btn('learn','','plain learn '+(S.toured?'':'is-new'),`<img src="./hat-idle.webp" alt="" width="300" height="263">${S.toured?'':'<span>New here?</span>'}<b>Tutorial</b>`)}${seg('ways','Cards',WAYS,S.ways)}${seg('level','The others play',LEVELS,S.gentle?'gentle':'strong')}</div>
+  <div class="kuls ${S.ways==='own'?'is-own':''}">${Object.entries(KULS).map(([k,v])=>`<button class="kul" data-kul="${k}" data-act="kul" data-arg="${k}" aria-pressed="${S.me===k}"><span class="arch">${face(k)}</span><span class="who"><b>${v.name}</b><i>${v.quality}</i></span>${S.ways==='own'?`<span class="way"><b>${v.way[0]}</b><span>${wayText(v)}</span></span>`:''}<span class="facts"><span><small>You start with</small><span class="tiles">${starts(k)}</span></span><span><small>Income every round</small>${yields(k)}</span></span><span class="power"><small>Once per match</small><b>${v.gift[0]}</b>${v.gift[1]}</span></button>`).join('')}</div>${btn('begin','','main big','Play as '+NAME[S.me])}</section></div>`;
  if(S.phase==='over'){const l=SEATS.map(k=>[k,seat(k).points]).sort((a,b)=>b[1]-a[1]),top=l[0][1],p=Math.floor(me().leftover/G.R.left);return `<div class="veil"><section class="pop end" role="dialog" aria-modal="true" tabindex="-1" aria-label="Result"><h1>${me().points===top?'You win!':NAME[l[0][0]]+' wins'}</h1><ol>${l.map(([k,n])=>`<li data-kul="${k}" class="${n===top?'is-top':''}">${face(k,n!==top)}<b>${NAME[k]}</b>${lampN(n)}</li>`).join('')}</ol>${p?`<p>Your ${me().leftover} resources left over gave ${p} point${p>1?'s':''}.</p>`:''}${btn('again','','main big','Play again')}</section></div>`;}
  if(S.phase==='draw')return S.swapFor?`<div class="veil"><section class="pop pickcard" role="dialog" aria-modal="true" tabindex="-1" aria-label="Which card goes?"><h2>Your table is full. Which card goes?</h2><div class="pile">${columns(me().hand).flat().map(k=>cardView(k,'drop')).join('')}</div>${btn('leave','','plain big','Keep my cards')}</section></div>`
   :`<div class="veil"><section class="pop pickcard" role="dialog" aria-modal="true" tabindex="-1" aria-label="Choose one new card"><h2>Choose one new card</h2><div class="two">${me().draw.map((k,i)=>`<div class="pickone">${S.ways==='own'?`<small>${i?`Only for ${NAME[S.me]}`:'Offered to everyone'}</small>`:''}${cardView(card(k),'keep')}</div>`).join('')}</div></section></div>`;
@@ -254,12 +256,10 @@ const LEAST=[1180,600];
 function fit(){const w=innerWidth,h=innerHeight,stage=w>=960&&h>=430,raw=Math.min(w/LEAST[0],h/LEAST[1]),z=stage?Math.max(.72,raw>1?1+(raw-1)*.6:raw):1;
  root.dataset.fit=stage?'stage':'flow';root.style.zoom=z;root.style.setProperty('--W',w/z+'px');root.style.setProperty('--H',Math.max(h/z,stage?LEAST[1]-2:0)+'px');}
 addEventListener('resize',fit);fit();
-const tour=makeTour({S,G:()=>G,at,me,others,NAME,WORD,KULS,good,lamp,icon,play,draw,remember,zoom:()=>+root.style.zoom||1,has:(k,g)=>free(seat(k),g),
- // the practice is always played with Nandi; whoever chose another Kul then gets a match of their own
- play_as(kul){S.me=kul;remember();fresh();S.phase='play';draw();live();}});
+const tour=makeTour({S,G:()=>G,at,me,others,NAME,WORD,KULS,good,lamp,icon,play,draw,remember,zoom:()=>+root.style.zoom||1,has:(k,g)=>free(seat(k),g),leave:()=>ACT.again()});
 const open=()=>S.trade||S.giftOpen||S.ask||S.cards;
 root.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(b&&!b.disabled){if(!tour.allows(b))return;ACT[b.dataset.act](b.dataset.arg);return tour.did(b.dataset.act);}if(e.target.classList.contains('veil')&&open()&&!tour.busy())return ACT.close();});
-addEventListener('keydown',e=>{if(e.key!=='Escape'||S.owed)return;if(tour.busy())return tour.end();if(S.picking){S.picking=false;return draw();}if(open())ACT.close();});
+addEventListener('keydown',e=>{if(e.key!=='Escape'||S.owed)return;if(tour.busy())return tour.end(true);if(S.picking){S.picking=false;return draw();}if(open())ACT.close();});
 for(const e of ['pointerdown','keydown'])addEventListener(e,wake,{capture:true,passive:true});
 fresh();draw();if(location.search){window.draftState=S;window.draftGame=()=>G;}
 // Fetch the pictures of the cards that can still come while nobody waits for them.
