@@ -14,7 +14,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,FAST?ms/12:ms)),later=(ms,f)=>timers
 
 function lay(){G=newGame(Math.random,{incomeStays:Q.get('income')==='stay',rounds:+Q.get('rounds')||5,ways:S.ways,gentle:S.gentle});for(const k of others())calm(G,seat(k));}
 function fresh(){quiet();lay();
- Object.assign(S,{phase:'start',offers:[],sent:[],refused:new Set(),trade:null,cards:Q.get('view')==='cards',picking:false,giftOpen:false,giftPlus:null,giftBack:null,owed:null,tip:'',bubble:{},ask:null,seq:0,log:[],swapFor:null});}
+ Object.assign(S,{phase:'start',offers:[],sent:[],refused:new Set(),trade:null,cards:Q.get('view')==='cards',picking:false,giftOpen:false,giftPlus:null,giftBack:null,owed:null,tip:'',bubble:{},ask:null,seq:0,log:[],swapFor:null,look:null});}
 // What every field of a card looks like: filled, could be filled now, or missing. A "?" field takes whatever is left.
 function slots(k){const left=Object.fromEntries(GOODS.map(g=>[g,mine(g)])),r=k.needs.map((g,i)=>k.placed[i]?'in':g===ANY?'':left[g]-->0?'can':'miss');let rest=GOODS.reduce((n,g)=>n+Math.max(0,left[g]),0);return r.map(x=>x||(rest-->0?'can':'miss'));}
 const missing=k=>{const s=slots(k);return k.needs.filter((g,i)=>s[i]==='miss');};
@@ -85,7 +85,8 @@ const ACT={
  // The market only deals in threes, so one click gives three.
  more(g){const n=S.trade.net,u=market()&&n[g]<0?3:1,next={...n,[g]:n[g]+u};if(next[g]<=0||can(next)){S.trade.net=next;play('tap');draw();}},
  less(g){const n=S.trade.net,u=market()&&n[g]<=0?3:1;if(u-n[g]<=mine(g)){n[g]-=u;play('tap');draw();}},
- close(){S.trade=null;S.ask=null;S.giftOpen=false;S.giftPlus=null;S.cards=false;draw();},
+ look(id){S.look=id;play('tap');draw();},
+ close(){S.look=null;S.trade=null;S.ask=null;S.giftOpen=false;S.giftPlus=null;S.cards=false;draw();},
  send(){const t=S.trade,give={},get={};for(const g of GOODS)t.net[g]>0?get[g]=t.net[g]:t.net[g]<0&&(give[g]=-t.net[g]);if(!dealOk())return;
   if(market()){for(const g of GOODS)me().goods[g]+=(get[g]||0)-(give[g]||0);me().market-=total(get);flash=[...Object.keys(get),...Object.keys(give)];S.trade=null;rustle([...Object.keys(give),...Object.keys(get)]);return draw();}
   S.trade=null;S.offers=S.offers.filter(o=>o.id!==t.counter);S.sent=S.sent.filter(o=>o.id!==t.counter&&o.state!=='no'&&o.state!=='yes');
@@ -124,7 +125,7 @@ function fly(from,to,html,cls=''){if(STILL||!from||!to)return;const a=from.getBo
  n.animate([{transform:'none',opacity:1},{transform:`translate(${b.x+b.width/2-a.x-a.width/2}px,${b.y+b.height/2-a.y-a.height/2}px) scale(${cls?.35:.8})`,opacity:.9}],{duration:FAST?80:650,easing:'ease-in-out'}).finished.then(()=>n.remove());}
 const at=s=>root.querySelector(s);
 async function finish(){
- quiet();Object.assign(S,{tip:'',phase:'resolve',offers:[],sent:[],trade:null,picking:false});draw();await sleep(350);
+ quiet();Object.assign(S,{tip:'',look:null,phase:'resolve',offers:[],sent:[],trade:null,picking:false});draw();await sleep(350);
  const s=me(),bots=others().map(seat);tradeOut(G,bots,30);
  for(const b of bots){useMarket(G,b);useGift(G,b);fill(G,b);}
  const ready=pay(s);S.log.push(total(s.goods));
@@ -154,9 +155,9 @@ function output(k){const x=k.twice?'<em class="twice">×2</em>':k.extra?`<em cla
  return `<div class="out is-goods" data-n="${k.makes.length}">${k.makes.map(g=>`<i class="g">${good(g)}</i>`).join('')}${x}</div>`;}
 const says=k=>`${k.name}. ${KIND[k.kind]}. Needs ${list(k.needs)}. Gives ${[k.points?k.points+' points':'',k.income.length?list(k.income)+' every round':'',k.steady?k.steady+' points every round':'',list(k.makes)].filter(Boolean).join(', ')}.`;
 function cardView(k,mode='hand'){
- const inHand=mode==='hand',on=inHand&&S.phase==='play'&&!S.picking,s=inHand?slots(k):k.needs.map(()=>'plain'),done=inHand&&full(k),aim=inHand&&S.picking;
+ const inHand=mode==='hand',on=inHand&&S.phase==='play'&&!S.picking,s=inHand?slots(k):k.needs.map(()=>mode==='built'?'in':'plain'),done=mode==='built'||inHand&&full(k),aim=inHand&&S.picking;
  const slot=(g,i)=>s[i]==='miss'&&on?btn('want',g,'slot is-miss',good(g),g===ANY?'One more resource is missing. Trade for it':`${cap(WORD[g])} is missing. Trade for it`):g===ANY&&on&&GOODS.includes(k.placed[i])?btn('other',k.id+'.'+i,'slot is-in is-any',`${good(k.placed[i])}<em>?</em>`,`${cap(WORD[k.placed[i]])} on a field for any resource. Use another one`):`<span class="slot is-${s[i]}">${good(GOODS.includes(k.placed[i])?k.placed[i]:g)}${s[i]==='in'?`<em>${icon('check')}</em>`:''}</span>`;
- const act=mode==='show'?sr(says(k)):mode!=='hand'?btn(mode,k.id,'whole','',`${mode==='keep'?'Keep':'Put away'} ${says(k)}`):aim?btn('bless',k.id,'whole','',`Choose ${says(k)}`,!GIFT.ok(k)):btn('card',k.id,'whole','',`${says(k)} ${done?'Full. Take resources back':s.includes('can')?'Place resources':k.placed.some(Boolean)?'Take resources back':'Trade for resources'}`,!on);
+ const act=mode==='show'||mode==='built'?sr(says(k)):mode!=='hand'?btn(mode,k.id,'whole','',`${mode==='keep'?'Keep':'Put away'} ${says(k)}`):aim?btn('bless',k.id,'whole','',`Choose ${says(k)}`,!GIFT.ok(k)):btn('card',k.id,'whole','',`${says(k)} ${done?'Full. Take resources back':s.includes('can')?'Place resources':k.placed.some(Boolean)?'Take resources back':'Trade for resources'}`,!on);
  return `<article class="card kind-${k.kind} ${k.needs.length>6?'is-wide is-huge':k.needs.length>4?'is-wide':''} ${done?'is-done':''} ${k.glow?'is-glow':''} ${aim?GIFT.ok(k)?'is-aim':'is-dim':''}" data-card="${k.id}" data-key="${k.id}">${act}<div class="pic"><img src="./${k.pic}.webp" alt="" width="500" height="270"><h3>${k.name}</h3></div><div class="flow"><div class="in">${k.needs.map(slot).join('')}</div>${icon('arrow','to')}${output(k)}</div></article>`;}
 // Goods cards left, points in the middle, income right: at most three columns of two.
 export function columns(hand){
@@ -209,24 +210,32 @@ function overlay(){
    :`<div class="list">${GOODS.map(g=>btn('see',g,'turn',`<span class="gives">${icon('arrow','up')}<span>${icons({[g]:G.R.give})}</span></span><span class="gets">${icon('arrow','down')}<span>${icons(Object.fromEntries(GOODS.filter(x=>x!==g).map(x=>[x,G.R.each])))}</span></span>`,`Give ${G.R.give} ${WORD[g]}, take ${G.R.each} of each other good`,mine(g)<G.R.give)).join('')}</div>`;
   return `<div class="veil"><section class="pop power-pop" data-kul="${S.me}" role="dialog" aria-modal="true" tabindex="-1" aria-label="${n}">${btn('close','','round',icon('close'),'Close')}<span class="arch">${face(S.me)}</span><h2>${n}</h2><p>${text}</p>${body}</section></div>`;}
  if(S.ask)return `<div class="veil"><section class="pop" role="dialog" aria-modal="true" tabindex="-1" aria-label="End the round?"><h2>You can still fill ${me().hand.find(k=>k.id===S.ask).name}.</h2><div class="btns">${btn('close','','main big','Go back')}${btn('anyway','','plain big','End round')}</div></section></div>`;
+ if(S.look){const k=card(ALL[S.look]);return `<div class="veil"><section class="pop looked" role="dialog" aria-modal="true" tabindex="-1" aria-label="${k.name}">${cardView(k,'built')}${btn('close','','round',icon('close'),'Close')}</section></div>`;}
  return S.trade?tradeView():'';}
 function giftView(on){
- const s=me(),[n,text]=KULS[S.me].gift;if(s.gift==='used')return '';
- const back=s.gift==='set'&&GIFT.back(),line=s.gift==='later'?`From round ${G.R.giftFrom}`:s.gift==='set'?back?'Take back':'Used':S.picking?'Choose a card. Click here to stop.':text;
- return `<button class="gift is-${S.picking?'picking':s.gift}" data-kul="${S.me}" data-act="gift" data-arg="" aria-label="${n}. ${text} ${line===text?'':line}" ${on&&(s.gift==='ready'||back)?'':'disabled'}>${face(S.me)}<span><b>${n}</b><small>${line}</small></span></button>`;}
+ const s=me(),[n,text]=KULS[S.me].gift;
+ const back=s.gift==='set'&&GIFT.back(),line=s.gift==='later'?`From round ${G.R.giftFrom}`:s.gift==='set'&&back?'Take back':s.gift==='set'||s.gift==='used'?'Used':S.picking?'Choose a card. Click here to stop.':text;
+ return `<button class="gift is-${S.picking?'picking':s.gift}" data-kul="${S.me}" data-act="gift" data-arg="" aria-label="${n}. ${text} ${line===text?'':line}" ${on&&(s.gift==='ready'||back)?'':'disabled'}>${face(S.me)}<b>${n}</b><span class="star ${/^(set|used)$/.test(s.gift)?'is-used':''}">${star}</span><small>${line}</small></button>`;}
+// Everyone at the table: points, what they have, and a star as long as the special ability is still to come.
+const star='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2.6 2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.2 1.2-6.5L2.5 9.5l6.6-.9Z"/></svg>';
+function playerView(k){
+ const s=seat(k),mine=k===S.me,b=S.bubble[k],used=s.gift==='set'||s.gift==='used',ability=`${KULS[k].gift[0]}: ${used?'used':'not used yet'}`;
+ const inner=`<span class="arch">${face(k,b?.no)}<b class="who">${mine?'You':NAME[k]}</b></span><span class="star ${used?'is-used':''}" title="${ability}">${star}</span><span class="info">${lampN(s.points)}${mine?'':`<span class="mini">${GOODS.map(g=>`<span class="${free(s,g)?'':'is-none'}"><i class="g">${good(g)}</i>${free(s,g)}</span>`).join('')}</span>`}</span>${b?`<q>${b.text}</q>`:''}`;
+ const about=`${s.points} contribution points. Special ability ${used?'used':'not used yet'}`;
+ return mine?`<div class="person is-me" data-kul="${k}" data-score="${k}" role="group" aria-label="You, ${NAME[k]}: ${about}">${inner}</div>`
+  :`<button class="person ${b?'talks':''}" data-kul="${k}" data-score="${k}" data-act="trade" data-arg="${k}" aria-label="Trade with ${NAME[k]}. ${about}. Has ${words(Object.fromEntries(GOODS.map(g=>[g,free(s,g)])))||'nothing'}" ${S.phase==='play'?'':'disabled'}>${inner}</button>`;}
 function view(){
  const on=S.phase==='play',s=me(),busy=S.sent.filter(o=>o.state==='wait'||o.state==='counter').length,R=G.R.rounds;
  return {
  bar:`<h1>Confluence of Kuls</h1><div class="rounds" role="img" aria-label="Round ${G.round} of ${R}"><b>Round ${G.round} of ${R}</b><span>${Array.from({length:R},(_,i)=>`<i class="${i+1<G.round?'was':i+1===G.round?'now':''}">${i+1}</i>`).join('')}</span></div><div class="tools">${btn('help','','round','<b>?</b>','How to play',S.phase!=='play')}${btn('cards','','plain','All cards')}${btn('mute','','round',icon(isMuted()?'mute':'sound'),isMuted()?'Turn sound on':'Turn sound off')}</div>`,
  offers:`<h2>Offers for you</h2>${S.offers.filter(o=>GOODS.every(g=>s.goods[g]>=(o.give[g]||0))).map(offerView).join('')||'<p class="none">None yet</p>'}`,
- scores:`<h2>Contribution points</h2><ul>${[S.me,...others()].map(k=>`<li data-kul="${k}" data-score="${k}" class="${k===S.me?'me':''}"><img src="../assets/${k}.webp" alt="" width="160" height="160"><span>${k===S.me?'You':NAME[k]}</span>${lampN(seat(k).points)}</li>`).join('')}</ul>`,
- people:others().map(k=>{const b=S.bubble[k];return `<button class="person ${b?'talks':''}" data-kul="${k}" data-act="trade" data-arg="${k}" aria-label="Trade with ${NAME[k]}" ${on?'':'disabled'}>${b?`<q>${b.text}</q>`:''}<span class="arch">${face(k,b?.no)}</span><b>${NAME[k]}</b></button>`;}).join(''),
+ people:[S.me,...others()].map(playerView).join(''),
  goods:GOODS.map(g=>{const n=onCards(s,g);return `<div class="stock ${mine(g)?'':'is-none'}" data-good="${g}" aria-label="${cap(WORD[g])}: ${mine(g)}${n?`, ${n} on cards`:''}"><i class="g">${good(g)}</i><b>${mine(g)}</b><small>${n?n+' on cards':''}</small></div>`;}).join(''),
  gift:giftView(on),
  hand:columns(s.hand).map((c,i,l)=>`<div class="col" data-most="${Math.max(...l.map(x=>x.length))}">${c.map(k=>cardView(k)).join('')}</div>`).join(''),
  tip:S.tip?`<p>${S.tip}</p>`:'',
  sent:`<h2>Your offers</h2><button class="new ${S.sent.length?'is-small':''}" data-act="trade" data-arg="all" ${on&&busy<G.R.open?'':'disabled'} aria-label="New offer"><b>+</b><span>New offer</span></button>${[...S.sent].sort((a,b)=>(b.state==='counter')-(a.state==='counter')).map(sentView).join('')}`,
- income:`<h2>Income every round</h2><ul>${GOODS.map(g=>`<li data-grow="${g}" class="${s.income[g]?'':'is-none'}"><i class="g">${good(g)}</i><b>+${s.income[g]}</b></li>`).join('')}${s.steady?`<li data-grow="lamp">${lamp()}<b>+${s.steady}</b></li>`:''}</ul>${s.built.length?`<div class="built">${s.built.map(id=>{const k=ALL[id];return `<img src="./${id}.webp" alt="${k.name}" title="${k.name}">`;}).join('')}</div>`:''}`,
+ income:`<h2>Income every round</h2><ul>${GOODS.map(g=>`<li data-grow="${g}" class="${s.income[g]?'':'is-none'}"><i class="g">${good(g)}</i><b>+${s.income[g]}</b></li>`).join('')}${s.steady?`<li data-grow="lamp">${lamp()}<b>+${s.steady}</b></li>`:''}</ul>${s.built.length?`<div class="built">${s.built.map(id=>{const k=ALL[id];return btn('look',id,'thumb',`<img src="./${id}.webp" alt="" width="500" height="270"><span>${k.name}</span>`,`Show ${k.name}`,!on);}).join('')}</div>`:''}`,
  done:btn('end','','main big','End round','',!on),
  over:overlay()};}
 // Only what really changed is touched, so pictures, focus, hover and running movements stay as they are.
@@ -244,12 +253,12 @@ function draw(){
  const v=view(),a=document.activeElement,was=a?.dataset?.act&&[a.dataset.act,a.dataset.arg],opened=v.over&&!last.over;
  for(const [n,html] of Object.entries(v))if(last[n]!==html){last[n]=html;mold.innerHTML=html;kids(at(`[data-region=${n}]`),mold.content);}
  if(opened)at('.pop').focus({preventScroll:true});
- const modal=!!v.over||tour.busy();for(const n of ['bar','offers','scores','people','goods','gift','hand','sent','income','done'])at(`[data-region=${n}]`).inert=modal&&n!==tour.region();
+ const modal=!!v.over||tour.busy();for(const n of ['bar','offers','people','goods','gift','hand','sent','income','done'])at(`[data-region=${n}]`).inert=modal&&n!==tour.region();
  if(was&&!document.activeElement?.dataset?.act){const b=[...root.querySelectorAll(`[data-act="${was[0]}"]`)].find(x=>x.dataset.arg===was[1]&&!x.disabled);(b||at('.pop'))?.focus({preventScroll:true});}
  if(!STILL)for(const g of flash)at(`[data-good=${g}]>b`)?.animate([{transform:'scale(1)'},{transform:'scale(1.4)',color:'#3b7d3a'},{transform:'scale(1)'}],500);
  flash=[];tour.refresh();
 }
-root.innerHTML=`${sprite}<header class="bar" data-region="bar"></header><main><section class="side left"><div class="offers" data-region="offers" aria-live="polite"></div><div class="panel scores" data-region="scores"></div></section><section class="mid"><div class="people" data-region="people" aria-live="polite"></div><div class="own"><div class="goods" data-region="goods"></div><div class="giftbox" data-region="gift"></div></div><div class="tip" data-region="tip" role="status"></div><div class="hand" data-region="hand"></div></section><section class="side right"><div class="sent" data-region="sent" aria-live="polite"></div><div class="panel income" data-region="income"></div><div class="done" data-region="done"></div></section></main><div data-region="over"></div>`;
+root.innerHTML=`${sprite}<header class="bar" data-region="bar"></header><main><section class="side left"><div class="offers" data-region="offers" aria-live="polite"></div><div class="giftbox" data-region="gift"></div></section><section class="mid"><div class="people" data-region="people" aria-live="polite"></div><div class="own"><div class="goods" data-region="goods"></div></div><div class="tip" data-region="tip" role="status"></div><div class="hand" data-region="hand"></div></section><section class="side right"><div class="sent" data-region="sent" aria-live="polite"></div><div class="panel income" data-region="income"></div><div class="done" data-region="done"></div></section></main><div data-region="over"></div>`;
 // The table is a stage: on every computer window it is drawn as large as fits, never larger than the window. Only small
 // screens (phones, upright tablets) and extremely low windows scroll.
 const LEAST=[1180,600];
@@ -257,7 +266,7 @@ function fit(){const w=innerWidth,h=innerHeight,stage=w>=960&&h>=430,raw=Math.mi
  root.dataset.fit=stage?'stage':'flow';root.style.zoom=z;root.style.setProperty('--W',w/z+'px');root.style.setProperty('--H',Math.max(h/z,stage?LEAST[1]-2:0)+'px');}
 addEventListener('resize',fit);fit();
 const tour=makeTour({S,G:()=>G,at,me,others,NAME,WORD,KULS,good,lamp,icon,play,draw,remember,zoom:()=>+root.style.zoom||1,has:(k,g)=>free(seat(k),g),leave:()=>ACT.again()});
-const open=()=>S.trade||S.giftOpen||S.ask||S.cards;
+const open=()=>S.look||S.trade||S.giftOpen||S.ask||S.cards;
 root.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(b&&!b.disabled){if(!tour.allows(b))return;ACT[b.dataset.act](b.dataset.arg);return tour.did(b.dataset.act);}if(e.target.classList.contains('veil')&&open()&&!tour.busy())return ACT.close();});
 addEventListener('keydown',e=>{if(e.key!=='Escape'||S.owed)return;if(tour.busy())return tour.end(true);if(S.picking){S.picking=false;return draw();}if(open())ACT.close();});
 for(const e of ['pointerdown','keydown'])addEventListener(e,wake,{capture:true,passive:true});
