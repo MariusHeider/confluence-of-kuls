@@ -12,7 +12,7 @@ export function makeTour({S,G,at,me,others,NAME,WORD,KULS,good,lamp,icon,play,dr
   {on:['.hand .kind-points'],title:'Some give contribution points',text:()=>`These ${lamps()} are your goal. You can use such a card again every round, too.`,tags:[['.kind-points .out','Points','out']]},
   {on:['.hand .kind-income'],title:'And some give income',text:()=>`You fill such a card only once, and it brings you resources every round until the end.<span class="hint"><b>My tip:</b> build income early. The sooner it stands, the more often it pays.</span>`,tags:[['.kind-income .out','Income','out']]},
   {own:true,title:'Every Kul has its own cards',text:()=>'In this way of playing, each Kul has a strength of its own:',rows:k=>KULS[k].way[1].replace('?',mark('any'))},
-  {solo:true,on:['.goods','.panel.income'],enter:welcome,title:'These are your resources',text:()=>`Grain, wood, stone and herbs. At the start of every round you get new ones. That is your <b>income</b>.${extra.length?` For your first round I add <b class="nb">${extra.map(([g,n])=>`${n} ${mark(g)}`).join(' ')}</b>.`:''}`},
+  {solo:true,on:['.goods','.panel.income'],enter:welcome,title:'These are your resources',text:()=>`Grain, wood, stone and herbs. At the start of every round you get new ones. That is your <b>income</b>.`},
   {lesson:true,do:'card',arg:()=>first().id,on:()=>[`[data-card="${first().id}"]`],region:'hand',title:'Fill a card',text:()=>`Click <b>${first().name}</b> to put your resources in.`},
   {lesson:true,do:'yes',on:()=>['.offers .note',`[data-card="${first().id}"]`],region:'offers',enter:lure,title:'Something is missing? Trade!',text:()=>{const o=S.offers[0],g=Object.keys(o.get)[0];return `You need <b class="nb">${WORD[g]} ${mark(g)}</b>, and ${NAME[o.from]} offers 2. The other one is for later. ${arrow('get','down')} is what you get, ${arrow('give','up')} is what you give. Click ${tick} to accept.`;}},
   {lesson:true,do:'card',arg:()=>first().id,on:()=>[`[data-card="${first().id}"]`],region:'hand',title:'Put it in',text:()=>`Now you have it. Click <b>${first().name}</b> again.`},
@@ -27,13 +27,13 @@ export function makeTour({S,G,at,me,others,NAME,WORD,KULS,good,lamp,icon,play,dr
   {on:['.done'],hat:'amused',title:'End the round',text:()=>`${lesson?'Two cards are full. They':'Full cards'} pay out when you end the round. Then you choose a new card, and it goes on.${other()?` That was the practice with Nandi. Now you play as <b>${NAME[chosen]}</b>.`:''}`,next:()=>other()?`Play as ${NAME[chosen]}`:'Let’s play!'}];
  const other=()=>lesson&&chosen!==S.me;
  const tick=`<span class="tick">${icon('check')}</span>`,mark=g=>`<i class="g">${good(g)}</i>`;
- let list=[],i=-1,timer,moving=0,lesson=false,chosen='',extra=[],before=[];
+ let list=[],i=-1,timer,moving=0,lesson=false,chosen='',before=[];
  const flow=()=>document.querySelector('#draft').dataset.fit==='flow',step=()=>list[i],busy=()=>i>=0;
  // The practice: the first card needs one trade that somebody offers, the second one an offer of your own.
  const second=()=>me().hand.find(k=>k.kind==='income');
  const K=()=>KULS[S.me],spare=()=>K().b,foreign=k=>k.needs.filter(g=>g!==K().a&&g!==K().b),lack=()=>foreign(second()).at(-1);
  // A few extra resources, exactly enough for both cards and both trades
- function welcome(){extra=[];if(!lesson)return;for(const g of [K().a,K().b]){const n=[...first().needs,...second().needs].filter(x=>x===g).length+(g===spare()?3:0)-me().goods[g];if(n>0){me().goods[g]+=n;extra.push([g,n]);}}}
+ function welcome(){if(!lesson)return;for(const g of [K().a,K().b]){const n=[...first().needs,...second().needs].filter(x=>x===g).length+(g===spare()?3:0)-me().goods[g];if(n>0)me().goods[g]+=n;}}
  function lure(){const g=foreign(first())[0],n=1+foreign(second()).slice(0,-1).filter(x=>x===g).length;S.offers=[{id:++S.seq,from:others().find(x=>has(x,g)>=n),to:'all',get:{[g]:n},give:{[spare()]:1},born:Date.now()}];play('offer');}
  function haggle(){const o=S.sent[0],by=others().find(x=>has(x,lack())>0);Object.assign(o,{state:'counter',by,text:`${NAME[by]} asks for more`,give:{[spare()]:2}});play('offer');}
  // Going back also takes back what was done: every step remembers the table as it was before.
