@@ -64,7 +64,7 @@ const GIFT={
  back(){const s=me(),b=S.giftBack;if(s.gift!=='set')return false;return b?GOODS.every(g=>mine(g)+b[g]>=0):true;},
  ok:k=>S.me==='garuda'?full(k)&&!k.placed.includes('gift'):!full(k)};
 const ACT={
- begin(how){remember();lay();S.phase='play';draw();live();if(how||!S.toured&&!FAST&&!Q.has('test'))tour.start(true);},
+ begin(how){remember();const kul=S.me,teach=how||!S.toured&&!FAST&&!Q.has('test');if(teach)S.me='nandi';lay();S.phase='play';draw();live();if(teach)tour.start(true,kul);},
  help(){if(S.phase==='play')tour.start(false);},
  mute(){setMuted(!isMuted());draw();},
  kul(k){S.me=k;draw();},
@@ -148,7 +148,7 @@ const plusN=o=>GOODS.filter(g=>o[g]).map(g=>`<span><i class="g">${good(g)}</i><b
 const list=l=>[...GOODS,ANY].map(g=>[g,l.filter(x=>x===g).length]).filter(x=>x[1]).map(([g,n])=>`${n} ${WORD[g]}`).join(', ');
 function output(k){const x=k.twice?'<em class="twice">×2</em>':k.extra?`<em class="twice">+${k.extra}</em>`:'';
  if(k.kind==='points')return `<div class="out is-points">${lamp()}<b>+${k.points}</b>${x}</div>`;
- if(k.kind==='income')return `<div class="out is-income">${plusN(tally(k.income))}${k.steady?`<span>${lamp()}<b>+${k.steady}</b></span>`:''}<small>every round</small>${x}</div>`;
+ if(k.kind==='income')return `<div class="out is-income">${plusN(tally(k.income))}${k.steady?`<span>${lamp()}<b>+${k.steady}</b></span>`:''}<small>income every round</small>${x}</div>`;
  return `<div class="out is-goods" data-n="${k.makes.length}">${k.makes.map(g=>`<i class="g">${good(g)}</i>`).join('')}${x}</div>`;}
 const says=k=>`${k.name}. ${KIND[k.kind]}. Needs ${list(k.needs)}. Gives ${[k.points?k.points+' points':'',k.income.length?list(k.income)+' every round':'',k.steady?k.steady+' points every round':'',list(k.makes)].filter(Boolean).join(', ')}.`;
 function cardView(k,mode='hand'){
@@ -187,7 +187,7 @@ function cardsView(){ // every card side by side: one column for each Kul, one r
  const show=k=>cardView(card(k),'show'),row=(name,f)=>`<tr><th scope="row">${name}</th>${SEATS.map(k=>`<td data-kul="${k}">${f(k,KULS[k])}</td>`).join('')}</tr>`,start=t=>k=>show(cardsOf(k,S.ways).find(c=>c.kind===t)),pile=late=>['workshop','income','points'].flatMap(t=>DECK.filter(k=>!!k.late===late&&k.kind===t)).map(show).join('');
  const own=S.ways==='own',mineRow=(late,n)=>k=>show(KULS[k].deck.filter(c=>!!c.late===late)[n]),after=Math.floor(G.R.rounds*.6),early=`rounds 2 ${after>3?'to':'and'} ${after}`,last=`rounds ${after+1} ${G.R.rounds-after>2?'to':'and'} ${G.R.rounds}`;
  return `<div class="veil"><section class="pop allcards" role="dialog" aria-modal="true" tabindex="-1" aria-label="All cards"><header><h2>All cards</h2>${seg('ways','Cards',WAYS,S.ways,S.phase!=='start')}${btn('close','','round',icon('close'),'Close')}</header>
- <div class="wide"><table><thead><tr><td></td>${SEATS.map(k=>`<th scope="col" data-kul="${k}">${face(k)}<b>${NAME[k]}</b></th>`).join('')}</tr></thead><tbody>${own?row('Its way',(k,v)=>`<p class="power"><b>${v.way[0]}</b><span>${wayText(v)}</span></p>`):''}${row('Starts with',k=>`<div class="tiles">${starts(k)}</div>`)}${row('Every round',yields)}${row('Makes resources',start('workshop'))}${row('Gives points',start('points'))}${row('Raises income',start('income'))}${row('Once per match',(k,v)=>`<p class="power"><b>${v.gift[0]}</b>${v.gift[1]}</p>`)}${own?row(`Own cards, ${early}`,mineRow(false,0))+row('',mineRow(false,1))+row(`Own cards, ${last}`,mineRow(true,0))+row('',mineRow(true,1)):''}</tbody></table></div>
+ <div class="wide"><table><thead><tr><td></td>${SEATS.map(k=>`<th scope="col" data-kul="${k}">${face(k)}<b>${NAME[k]}</b></th>`).join('')}</tr></thead><tbody>${own?row('Its way',(k,v)=>`<p class="power"><b>${v.way[0]}</b><span>${wayText(v)}</span></p>`):''}${row('Starts with',k=>`<div class="tiles">${starts(k)}</div>`)}${row('Income every round',yields)}${row('Makes resources',start('workshop'))}${row('Gives points',start('points'))}${row('Raises income',start('income'))}${row('Once per match',(k,v)=>`<p class="power"><b>${v.gift[0]}</b>${v.gift[1]}</p>`)}${own?row(`Own cards, ${early}`,mineRow(false,0))+row('',mineRow(false,1))+row(`Own cards, ${last}`,mineRow(true,0))+row('',mineRow(true,1)):''}</tbody></table></div>
  <h3>${own?'Shared cards':'New cards'} in ${early}, the same for everyone</h3><div class="pile">${pile(false)}</div><h3>${own?'Shared cards':'New cards'} in ${last}</h3><div class="pile">${pile(true)}</div></section></div>`;}
 // A choice between two settings
 const WAYS=[['same','Same for all'],['own','Own for each Kul']],LEVELS=[['gentle','Gentle'],['strong','Strong']];
@@ -197,7 +197,7 @@ function overlay(){
  if(S.cards)return cardsView();
  if(S.phase==='start')return `<div class="veil choose"><section class="pop" role="dialog" aria-modal="true" tabindex="-1" aria-label="Choose your Kul"><h1>Choose your Kul</h1><p class="goal">Fill your cards with resources. The most contribution points after ${G.R.rounds} rounds win.</p>
   <div class="settings">${seg('ways','Cards',WAYS,S.ways)}${seg('level','The others play',LEVELS,S.gentle?'gentle':'strong')}</div>
-  <div class="kuls ${S.ways==='own'?'is-own':''}">${Object.entries(KULS).map(([k,v])=>`<button class="kul" data-kul="${k}" data-act="kul" data-arg="${k}" aria-pressed="${S.me===k}"><span class="arch">${face(k)}</span><span class="who"><b>${v.name}</b><i>${v.quality}</i></span>${S.ways==='own'?`<span class="way"><b>${v.way[0]}</b><span>${wayText(v)}</span></span>`:''}<span class="facts"><span><small>You start with</small><span class="tiles">${starts(k)}</span></span><span><small>Every round</small>${yields(k)}</span></span><span class="power"><small>Once per match</small><b>${v.gift[0]}</b>${v.gift[1]}</span></button>`).join('')}</div><div class="btns">${btn('begin','','main big','Play as '+NAME[S.me])}${S.toured?btn('begin','how','plain big','How to play'):''}</div></section></div>`;
+  <div class="kuls ${S.ways==='own'?'is-own':''}">${Object.entries(KULS).map(([k,v])=>`<button class="kul" data-kul="${k}" data-act="kul" data-arg="${k}" aria-pressed="${S.me===k}"><span class="arch">${face(k)}</span><span class="who"><b>${v.name}</b><i>${v.quality}</i></span>${S.ways==='own'?`<span class="way"><b>${v.way[0]}</b><span>${wayText(v)}</span></span>`:''}<span class="facts"><span><small>You start with</small><span class="tiles">${starts(k)}</span></span><span><small>Income every round</small>${yields(k)}</span></span><span class="power"><small>Once per match</small><b>${v.gift[0]}</b>${v.gift[1]}</span></button>`).join('')}</div><div class="btns">${btn('begin','','main big','Play as '+NAME[S.me])}${S.toured?btn('begin','how','plain big','How to play'):''}</div></section></div>`;
  if(S.phase==='over'){const l=SEATS.map(k=>[k,seat(k).points]).sort((a,b)=>b[1]-a[1]),top=l[0][1],p=Math.floor(me().leftover/G.R.left);return `<div class="veil"><section class="pop end" role="dialog" aria-modal="true" tabindex="-1" aria-label="Result"><h1>${me().points===top?'You win!':NAME[l[0][0]]+' wins'}</h1><ol>${l.map(([k,n])=>`<li data-kul="${k}" class="${n===top?'is-top':''}">${face(k,n!==top)}<b>${NAME[k]}</b>${lampN(n)}</li>`).join('')}</ol>${p?`<p>Your ${me().leftover} resources left over gave ${p} point${p>1?'s':''}.</p>`:''}${btn('again','','main big','Play again')}</section></div>`;}
  if(S.phase==='draw')return S.swapFor?`<div class="veil"><section class="pop pickcard" role="dialog" aria-modal="true" tabindex="-1" aria-label="Which card goes?"><h2>Your table is full. Which card goes?</h2><div class="pile">${columns(me().hand).flat().map(k=>cardView(k,'drop')).join('')}</div>${btn('leave','','plain big','Keep my cards')}</section></div>`
   :`<div class="veil"><section class="pop pickcard" role="dialog" aria-modal="true" tabindex="-1" aria-label="Choose one new card"><h2>Choose one new card</h2><div class="two">${me().draw.map((k,i)=>`<div class="pickone">${S.ways==='own'?`<small>${i?`Only for ${NAME[S.me]}`:'Offered to everyone'}</small>`:''}${cardView(card(k),'keep')}</div>`).join('')}</div></section></div>`;
@@ -224,7 +224,7 @@ function view(){
  hand:columns(s.hand).map((c,i,l)=>`<div class="col" data-most="${Math.max(...l.map(x=>x.length))}">${c.map(k=>cardView(k)).join('')}</div>`).join(''),
  tip:S.tip?`<p>${S.tip}</p>`:'',
  sent:`<h2>Your offers</h2><button class="new ${S.sent.length?'is-small':''}" data-act="trade" data-arg="all" ${on&&busy<G.R.open?'':'disabled'} aria-label="New offer"><b>+</b><span>New offer</span></button>${[...S.sent].sort((a,b)=>(b.state==='counter')-(a.state==='counter')).map(sentView).join('')}`,
- income:`<h2>Every round</h2><ul>${GOODS.map(g=>`<li data-grow="${g}" class="${s.income[g]?'':'is-none'}"><i class="g">${good(g)}</i><b>+${s.income[g]}</b></li>`).join('')}${s.steady?`<li data-grow="lamp">${lamp()}<b>+${s.steady}</b></li>`:''}</ul>${s.built.length?`<div class="built">${s.built.map(id=>{const k=ALL[id];return `<img src="./${id}.webp" alt="${k.name}" title="${k.name}">`;}).join('')}</div>`:''}`,
+ income:`<h2>Income every round</h2><ul>${GOODS.map(g=>`<li data-grow="${g}" class="${s.income[g]?'':'is-none'}"><i class="g">${good(g)}</i><b>+${s.income[g]}</b></li>`).join('')}${s.steady?`<li data-grow="lamp">${lamp()}<b>+${s.steady}</b></li>`:''}</ul>${s.built.length?`<div class="built">${s.built.map(id=>{const k=ALL[id];return `<img src="./${id}.webp" alt="${k.name}" title="${k.name}">`;}).join('')}</div>`:''}`,
  done:btn('end','','main big','End round','',!on),
  over:overlay()};}
 // Only what really changed is touched, so pictures, focus, hover and running movements stay as they are.
@@ -254,7 +254,9 @@ const LEAST=[1180,600];
 function fit(){const w=innerWidth,h=innerHeight,stage=w>=960&&h>=430,raw=Math.min(w/LEAST[0],h/LEAST[1]),z=stage?Math.max(.72,raw>1?1+(raw-1)*.6:raw):1;
  root.dataset.fit=stage?'stage':'flow';root.style.zoom=z;root.style.setProperty('--W',w/z+'px');root.style.setProperty('--H',Math.max(h/z,stage?LEAST[1]-2:0)+'px');}
 addEventListener('resize',fit);fit();
-const tour=makeTour({S,G:()=>G,at,me,others,NAME,WORD,KULS,good,lamp,icon,play,draw,remember,zoom:()=>+root.style.zoom||1,has:(k,g)=>free(seat(k),g)});
+const tour=makeTour({S,G:()=>G,at,me,others,NAME,WORD,KULS,good,lamp,icon,play,draw,remember,zoom:()=>+root.style.zoom||1,has:(k,g)=>free(seat(k),g),
+ // the practice is always played with Nandi; whoever chose another Kul then gets a match of their own
+ play_as(kul){S.me=kul;remember();fresh();S.phase='play';draw();live();}});
 const open=()=>S.trade||S.giftOpen||S.ask||S.cards;
 root.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(b&&!b.disabled){if(!tour.allows(b))return;ACT[b.dataset.act](b.dataset.arg);return tour.did(b.dataset.act);}if(e.target.classList.contains('veil')&&open()&&!tour.busy())return ACT.close();});
 addEventListener('keydown',e=>{if(e.key!=='Escape'||S.owed)return;if(tour.busy())return tour.end();if(S.picking){S.picking=false;return draw();}if(open())ACT.close();});

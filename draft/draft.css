@@ -95,3 +95,10 @@ h1,h2,h3{font-family:var(--serif);line-height:1.15}.ico{width:1.2em;height:1.2em
 @media(min-width:700px){[data-fit=flow] .hand .card{flex-basis:calc((100% - 2*var(--gap))/3)}}
 .is-aside .trade{translate:-150px}.says.is-slim{width:330px;grid-template-columns:minmax(0,1fr);padding:14px 16px}.is-slim .hat{width:110px;justify-self:center}.is-slim footer{grid-column:1;flex-wrap:wrap}.is-slim .dots{flex:1 0 100%}.is-slim .yourgo{margin-left:auto}
 @media(max-height:480px){.own-way{display:inline}}
+.hint{display:block;margin-top:5px;padding:4px 12px;border-radius:10px;background:#f6e6bd}.says.is-list{width:min(800px,100vw - 16px)}.is-list .hat{width:90px;justify-self:center}
+.each{grid-column:1/3;list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:6px 14px}.each li{display:grid;grid-template-columns:48px minmax(0,1fr);gap:10px;align-items:center;font-size:1rem;line-height:1.3}.each img{width:48px;height:48px;border-radius:50%;object-fit:cover}.each .who{display:block;color:var(--kul)}
+@media(max-width:600px){.each{grid-template-columns:1fr}.is-list .hat{width:60px}}@media(max-height:480px){.each li{font-size:.9rem;line-height:1.2;grid-template-columns:36px minmax(0,1fr)}.each img{width:36px;height:36px}.is-list .hat{width:52px}.each{gap:3px 12px}}
+.is-income small{text-align:center;text-wrap:balance}@media(max-height:480px){.hint{margin-top:2px;padding:1px 10px}}
+.kul .facts small{font-size:.78rem;white-space:nowrap}.panel.income h2{font-size:1.02rem;white-space:nowrap}
+.is-income:has(span:nth-of-type(3)){grid-template-columns:auto auto;gap:2px 6px}.is-income:has(span:nth-of-type(3)) :is(span:nth-of-type(3),small){grid-column:1/3;justify-self:center}
+@container (max-width:215px){.is-income:has(span:nth-of-type(3)){--s:16px;gap:2px 4px}.is-income:has(span:nth-of-type(3)) span{gap:2px;font-size:.88rem}}
