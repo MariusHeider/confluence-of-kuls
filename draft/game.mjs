@@ -63,6 +63,10 @@ export const full=k=>k.placed.every(Boolean);
 export const lies=(k,i)=>k.placed[i]===true?k.needs[i]:GOODS.includes(k.placed[i])?k.placed[i]:null;
 export const onCards=(s,g)=>s.hand.reduce((n,k)=>n+(k.spent?0:k.needs.reduce((m,x,i)=>m+(lies(k,i)===g),0)),0);
 export const free=(s,g)=>s.goods[g]-onCards(s,g);
+// What every field of a card looks like: filled, could be filled now, or missing. A "?" field takes whatever is left.
+export function slots(s,k){const left=Object.fromEntries(GOODS.map(g=>[g,free(s,g)])),r=k.needs.map((g,i)=>k.placed[i]?'in':g===ANY?'':left[g]-->0?'can':'miss');let rest=GOODS.reduce((n,g)=>n+Math.max(0,left[g]),0);return r.map(x=>x||(rest-->0?'can':'miss'));}
+// Takes the goods off a card again; an ability that was used on it is given back too (keep: the goods stay).
+export function unlay(s,k,keep=false){if(k.placed.includes('gift')||k.twice){s.gift='ready';k.twice=false;k.extra=0;}if(!keep)k.placed=k.placed.map(()=>false);}
 export const canPay=(s,o)=>GOODS.every(g=>!o[g]||free(s,g)>=o[g]);
 const shuffle=(a,rnd)=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(rnd()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;};
 
@@ -79,7 +83,8 @@ export function reward(s,k){const x=k.twice?2:1;s.points+=k.points*x+(k.extra||0
  if(k.kind==='income'){for(const g of k.income)s.income[g]+=x;s.steady+=k.steady*x;s.built.push(k.pic);}
  for(const g of k.makes)if(g===ANY)s.owed+=x;else s.goods[g]+=x;}
 export function clear(G,s){if(s.gift==='set')s.gift='used';s.hand=s.hand.filter(k=>!(k.spent&&k.kind==='income'&&!G.R.incomeStays));for(const k of s.hand){k.placed=k.placed.map(()=>false);k.spent=k.twice=false;k.extra=0;}}
-export function startRound(G){G.round++;for(const s of Object.values(G.seats)){for(const g of GOODS)s.goods[g]+=s.income[g];s.points+=s.steady;s.market=G.R.market;if(G.round===G.R.giftFrom&&s.gift==='later')s.gift='ready';}}
+export function grow(G,s){for(const g of GOODS)s.goods[g]+=s.income[g];s.points+=s.steady;s.market=G.R.market;if(G.round===G.R.giftFrom&&s.gift==='later')s.gift='ready';}
+export function startRound(G){G.round++;for(const s of Object.values(G.seats))grow(G,s);}
 // Two new cards for everybody, keep one, nobody takes anything away from anybody. SAME: the same two for all.
 // OWN: one of them is the same for all, the other one is your own.
 export const isLate=G=>G.round>G.R.rounds*.6;

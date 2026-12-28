@@ -9,7 +9,7 @@ const load=()=>files||=NAMES.map(n=>[n,fetch(new URL(`./${n}.wav`,import.meta.ur
 export function wake(){ // browsers only allow sound after a click or key
  if(!ctx){const A=window.AudioContext||window.webkitAudioContext;if(!A)return;ctx=new A();out=ctx.createGain();out.gain.value=.85;out.connect(ctx.destination);
   for(const [n,file] of load())file.then(b=>new Promise((ok,no)=>ctx.decodeAudioData(b,ok,no))).then(b=>{data[n]=b;if(window.draftSounds)window.draftSounds.ready=Object.keys(data).length===NAMES.length;}).catch(()=>{});}
- if(ctx.state!=='running')ctx.resume().catch(()=>{});}
+ if(ctx.state!=='running')ctx.resume().catch(()=>{});if(wanted&&!tune)music();}
 export function play(name,wait=0){
  if(isMuted()||document.hidden||!ctx||!data[name])return;const at=ctx.currentTime+wait;if(at-(busy[name]??-1)<.07)return;busy[name]=at;
  const s=ctx.createBufferSource();s.buffer=data[name];if(name.startsWith('good')||name==='tap')s.playbackRate.value=.96+Math.random()*.08;s.connect(out);s.start(at);window.draftSounds?.push(name);}
